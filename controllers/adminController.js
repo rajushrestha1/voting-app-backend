@@ -54,13 +54,12 @@ exports.addCandidate = async (req, res) => {
   try {
     if (!file) return res.status(400).json({ message: 'Image file is required' });
 
-    const image = `/uploads/${file.filename}`; // Public path to the uploaded image
-
+    const image = `/uploads/${file.filename}`; 
     const newCandidate = new Candidate({
       name,
       party,
       position,
-      image // This saves the image path into DB
+      image 
     });
 
     await newCandidate.save();

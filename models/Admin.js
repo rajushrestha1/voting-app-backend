@@ -13,7 +13,6 @@ const AdminSchema = new mongoose.Schema({
   }
 });
 
-// Compare input password with hashed password in DB
 AdminSchema.methods.comparePassword = function (password) {
   return bcrypt.compare(password, this.password);
 };

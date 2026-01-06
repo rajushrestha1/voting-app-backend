@@ -1,4 +1,3 @@
-  // routes/publicRoutes.js
   const express = require('express');
   const router = express.Router();
   const Candidate = require('../models/Candidate');
@@ -33,5 +32,4 @@
     }
   });
 
-  //  Export the router!
   module.exports = router;

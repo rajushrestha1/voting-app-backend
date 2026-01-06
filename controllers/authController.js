@@ -5,25 +5,22 @@ const User = require('../models/User');
 const Student = require('../models/Student');
 const { pyEncode, pyIdentify } = require('../utils/callPython');
 
-/** Helper: sign JWT for users/students */
 function signToken(payload, expiresIn = '7d') {
   const secret = process.env.JWT_SECRET || 'devsecret';
   return jwt.sign(payload, secret, { expiresIn });
 }
 
-/** ------------------------
- *  FACE REGISTRATION
- *  ------------------------ */
+
 exports.register = async (req, res) => {
   try {
-    const { name, studentId } = req.body; // accept optional studentId
+    const { name, studentId } = req.body; 
     if (!name) return res.status(400).json({ message: 'Name is required' });
 
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ message: 'Please upload a face image' });
     }
 
-    // Files are stored under api/uploads (static served at /uploads)
+    
     const filePaths = req.files.map(f =>
       path.resolve(__dirname, '../uploads', f.filename)
     );
@@ -53,7 +50,7 @@ exports.register = async (req, res) => {
       encodings,
     });
 
-    // If studentId provided, update Student.faceData so face+student login can work
+    
     if (studentId) {
       try {
         await Student.findOneAndUpdate(
@@ -85,27 +82,21 @@ exports.register = async (req, res) => {
 };
 
 
-/** ------------------------
- *  FACE LOGIN
- *  ------------------------ */
 exports.faceLogin = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No face image uploaded' });
 
-    // Read uploaded file from disk
     const filePath = req.file.path;
     const fileExt = path.extname(filePath).toLowerCase();
     const mimeType = fileExt === '.png' ? 'image/png' : 'image/jpeg';
     const fileData = fs.readFileSync(filePath);
     const image_base64 = `data:${mimeType};base64,${fileData.toString('base64')}`;
 
-    // Prepare payload for face recognition
     const users = await User.find({}, { encodings: 1, _id: 1, name: 1 }).lean();
     const payload = users
       .filter(u => u._id && Array.isArray(u.encodings))
       .map(u => ({ userId: u._id.toString(), encodings: u.encodings }));
 
-    // Call Python face recognition
     let result;
     try {
       result = await pyIdentify(image_base64, payload, 0.5);
@@ -119,7 +110,6 @@ exports.faceLogin = async (req, res) => {
       return res.status(401).json({ message: 'No face match detected' });
     }
 
-    // Generate JWT and return user info
     const token = signToken({ userId: result.userId });
     const user = await User.findById(result.userId).select('name images');
 
@@ -133,40 +123,32 @@ exports.faceLogin = async (req, res) => {
   }
 };
 
-/** ------------------------
- *  COMBINED STUDENT ID + FACE LOGIN
- *  ------------------------ */
+
 
 exports.faceStudentLogin = async (req, res) => {
   try {
     const { studentId } = req.body;
     const file = req.file;
 
-    // ✅ Debugging logs
     console.log('Received login request for studentId:', studentId);
     console.log('req.file:', req.file);
 
-    // ✅ Validate inputs
     if (!studentId || !file) {
       return res.status(400).json({ message: 'Student ID and face image are required' });
     }
 
-    // ✅ Find the student in DB
     const student = await Student.findOne({ studentId }).lean();
     console.log('student:', student);
     if (!student) {
       return res.status(404).json({ message: 'Student not found' });
     }
 
-    // ✅ Validate face data before using
     if (!student.faceData || student.faceData.length === 0) {
       return res.status(400).json({ message: 'No face data stored for this student' });
     }
 
-    // Prepare payload for face recognition
     const payload = [{ userId: student._id?.toString(), encodings: student.faceData }];
 
-    // ✅ Convert uploaded image to base64 from disk
     const image_base64 = `data:image/jpeg;base64,${fs.readFileSync(file.path).toString('base64')}`;
 
     let pyResult;
@@ -181,19 +163,16 @@ exports.faceStudentLogin = async (req, res) => {
       });
     }
 
-    // ✅ Handle failed recognition
     if (!pyResult?.matched || !pyResult.userId) {
       return res.status(401).json({ message: 'Face did not match' });
     }
 
-    // ✅ Generate JWT token
     const token = jwt.sign(
       { studentId: student.studentId, name: student.name },
       process.env.JWT_SECRET || 'devsecret',
       { expiresIn: '1h' }
     );
 
-    // ✅ Set secure cookie
     res.cookie('studentToken', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -201,7 +180,6 @@ exports.faceStudentLogin = async (req, res) => {
       maxAge: 3600000,
     });
 
-    // ✅ Successful response
     return res.status(200).json({
       message: 'Login successful',
       studentId: student.studentId,
@@ -220,9 +198,6 @@ exports.faceStudentLogin = async (req, res) => {
 
 
 
-/** ------------------------
- *  GET CURRENT USER
- *  ------------------------ */
 exports.getCurrentUser = async (req, res) => {
   try {
     const token = req.cookies?.token;
@@ -238,10 +213,7 @@ exports.getCurrentUser = async (req, res) => {
   }
 };
 
-/** ------------------------
- *  GET CURRENT STUDENT
- *  Returns student info based on `studentToken` cookie
- *  ------------------------ */
+
 exports.getCurrentStudent = async (req, res) => {
   try {
     const token = req.cookies?.studentToken;
@@ -263,9 +235,7 @@ exports.getCurrentStudent = async (req, res) => {
   }
 };
 
-/** ------------------------
- *  STUDENT LOGIN
- *  ------------------------ */
+
 exports.studentLogin = async (req, res) => {
   const { studentId } = req.body;
   try {
@@ -298,9 +268,7 @@ exports.studentLogin = async (req, res) => {
   }
 };
 
-/** ------------------------
- *  STUDENT LOGOUT
- *  ------------------------ */
+
 exports.studentLogout = (req, res) => {
   try {
     res.clearCookie('studentToken');

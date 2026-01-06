@@ -33,6 +33,12 @@ const seedDB = async () => {
         votedFor: { president: null, VicePresident: null, Candidates: [] },
         hasVoted: false
       },
+      { 
+        studentId: '13', 
+        name: 'Raju Shrestha',
+        votedFor: { president: null, VicePresident: null, Candidates: [] },
+        hasVoted: false
+      },
       {
         studentId: '2',
         name: 'Saroj Shrestha',
@@ -129,10 +135,7 @@ const seedDB = async () => {
       console.log('[SEED] Admin already exists');
     }
 
-    // Candidates
-    // By default we DO NOT create any parties/candidates so you can add them manually later.
-    // If you want the seed to populate sample candidates, run:
-    //   node seed.js --with-candidates [--reset]
+    
     if (process.argv.includes('--with-candidates')) {
       const parties = ['Tech Progress', 'Smart Revolution', 'Hack The Vote'];
 

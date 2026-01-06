@@ -1,4 +1,3 @@
-// controllers/voteController.js
 const Student = require('../models/Student');
 const Candidate = require('../models/Candidate');
 
@@ -6,7 +5,6 @@ exports.castVote = async (req, res) => {
   const { candidateId, position } = req.body;
   const { studentId } = req.student || {};
 
-  // Debug logs to help diagnose malformed requests
   console.log('[castVote] Incoming body:', req.body);
   console.log('[castVote] Authenticated student info:', req.student);
 
@@ -23,7 +21,6 @@ exports.castVote = async (req, res) => {
 
     if (!student.votedFor) student.votedFor = {};
 
-    // Handle vote logic by position
     if (position === 'president') {
       if (student.votedFor.president) {
         return res.status(400).json({ message: 'Already voted for President' });
@@ -39,7 +36,6 @@ exports.castVote = async (req, res) => {
         student.votedFor.Candidates = [];
       }
 
-      // Normalize comparison by converting existing ids to string
       const alreadyVoted = student.votedFor.Candidates.some(id => String(id) === String(candidateId));
       console.log('[castVote] student.votedFor.Candidates (before):', student.votedFor.Candidates, 'checking candidateId:', candidateId, 'alreadyVoted:', alreadyVoted);
 
@@ -51,7 +47,6 @@ exports.castVote = async (req, res) => {
         return res.status(400).json({ message: 'Can vote for up to 5 candidates only' });
       }
 
-      // Push the candidate id (Mongoose will cast string -> ObjectId if necessary)
       student.votedFor.Candidates.push(candidateId);
       console.log('[castVote] student.votedFor.Candidates (after push):', student.votedFor.Candidates);
     } else {
@@ -61,7 +56,6 @@ exports.castVote = async (req, res) => {
     candidate.votes = (candidate.votes || 0) + 1;
     await candidate.save();
 
-    // Mark complete voting
     if (
       student.votedFor.president &&
       student.votedFor.VicePresident &&
@@ -80,10 +74,7 @@ exports.castVote = async (req, res) => {
   }
 };
 
-/**
- * Bulk candidate votes endpoint
- * Accepts { candidateIds: [id...] } and submits them in one request.
- */
+
 exports.castBulkVotes = async (req, res) => {
   const { candidateIds } = req.body;
   const { studentId } = req.student || {};
@@ -99,7 +90,6 @@ exports.castBulkVotes = async (req, res) => {
     return res.status(400).json({ message: 'Can vote for up to 5 candidates only' });
   }
 
-  // Deduplicate payload
   const uniqueIds = [...new Set(candidateIds.map(id => String(id)))];
   if (uniqueIds.length !== candidateIds.length) {
     return res.status(400).json({ message: 'Duplicate candidate ids in request payload' });
@@ -112,7 +102,6 @@ exports.castBulkVotes = async (req, res) => {
     if (!student.votedFor) student.votedFor = {};
     if (!Array.isArray(student.votedFor.Candidates)) student.votedFor.Candidates = [];
 
-    // Check for conflicts with already-voted candidates
     const already = uniqueIds.filter(id => student.votedFor.Candidates.some(e => String(e) === String(id)));
     if (already.length > 0) {
       console.log('[castBulkVotes] Duplicate candidates detected for student:', student.studentId, 'duplicates:', already);
@@ -136,10 +125,8 @@ exports.castBulkVotes = async (req, res) => {
       await Candidate.findByIdAndUpdate(id, { $inc: { votes: 1 } });
     }
 
-    // Append to student's votedFor.Candidates
     student.votedFor.Candidates = student.votedFor.Candidates.concat(uniqueIds);
 
-    // Mark complete voting when all positions are filled
     if (
       student.votedFor.president &&
       student.votedFor.VicePresident &&
